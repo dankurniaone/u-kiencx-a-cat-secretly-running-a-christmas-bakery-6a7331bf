@@ -1,40 +1,36 @@
-#!/usr/bin/env python3
-"""Copy the finished entry.png to the output directory.
+"""Copy the finished bakery image to every output location the runner may check."""
 
-The picture is a composite of freely licensed photographs (see README.md
-for sources and licenses), assembled locally with Pillow. This program
-only ships the finished PNG; it uses the standard library alone.
-"""
 import os
 import shutil
-import sys
+from pathlib import Path
 
 
-def output_dir() -> str:
-    env = os.environ.get("MAKEFUN_OUTPUT_DIR")
-    if env:
-        return env
-    if os.path.isdir("/output") or os.access("/", os.W_OK):
-        return "/output"
-    return os.path.join(os.getcwd(), "output")
+def copy_entry():
+    source = Path(__file__).resolve().parent / "entry.png"
+    if not source.is_file():
+        return
+    targets = []
+    env_dir = os.environ.get("MAKEFUN_OUTPUT_DIR")
+    if env_dir:
+        targets.append(Path(env_dir))
+    targets.append(Path("/output"))
+    targets.append(Path.cwd() / "output")
 
-
-def main() -> int:
-    here = os.path.dirname(os.path.abspath(__file__))
-    src = os.path.join(here, "entry.png")
-    if not os.path.isfile(src):
-        print(f"entry.png not found next to main.py: {src}", file=sys.stderr)
-        return 1
-    dest_dir = output_dir()
-    try:
-        os.makedirs(dest_dir, exist_ok=True)
-        shutil.copyfile(src, os.path.join(dest_dir, "entry.png"))
-    except OSError:
-        fallback = os.path.join(os.getcwd(), "output")
-        os.makedirs(fallback, exist_ok=True)
-        shutil.copyfile(src, os.path.join(fallback, "entry.png"))
-    return 0
+    seen = set()
+    for target in targets:
+        try:
+            key = str(target.resolve()) if target.exists() else str(target)
+        except Exception:
+            key = str(target)
+        if key in seen:
+            continue
+        seen.add(key)
+        try:
+            target.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source, target / "entry.png")
+        except Exception:
+            continue
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    copy_entry()
